@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b21ff"/><stop offset=".45" stop-color="#b43cf0"/><stop offset=".72" stop-color="#ff3d9a"/><stop offset="1" stop-color="#ffb03a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".18" r=".7">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aqua" cx=".95" cy=".1" r=".55">
+      <stop offset="0" stop-color="#4ef3ff" stop-opacity=".75"/><stop offset="1" stop-color="#4ef3ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="holo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe3f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#aqua)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <circle cx="256" cy="212" r="132" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>
+  <path d="M188 214 L238 264 L334 160" fill="none" stroke="#4c1d95" stroke-opacity=".22" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 10)"/>
+  <path d="M188 214 L238 264 L334 160" fill="none" stroke="url(#holo)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill="#fff" d="M384 78 C390 112 400 122 434 128 C400 134 390 144 384 178 C378 144 368 134 334 128 C368 122 378 112 384 78Z"/>
+  <path fill="#fff" fill-opacity=".9" d="M122 262 C126 282 132 288 152 292 C132 296 126 302 122 322 C118 302 112 296 92 292 C112 288 118 282 122 262Z"/>
+  <circle cx="130" cy="130" r="9" fill="#fff" fill-opacity=".9"/>
+  <circle cx="404" cy="266" r="7" fill="#fff" fill-opacity=".8"/>
+  <text x="256" y="410" text-anchor="middle" font-family="'Segoe UI Black','Arial Black',sans-serif" font-weight="900" font-size="72" letter-spacing="3" fill="#fff">MYDAY</text>
+</svg>

@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 각자 자기 것만 읽고 쓸 수 있습니다.
+    // 나 혼자만 쓰게 잠그려면, 내 아이디를 만든 뒤 아래 조건에
+    //   && request.auth.uid == "여기에_내_UID"
+    // 를 덧붙이세요. (UID는 Firebase 콘솔 > Authentication > Users 에서 보입니다)
+    match /users/{userId}/days/{date} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
