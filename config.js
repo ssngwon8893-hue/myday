@@ -12,7 +12,7 @@ window.MYDAY_CONFIG = {
   },
 
   // 구글 클라우드의 OAuth "웹 클라이언트 ID" (....apps.googleusercontent.com)
-  googleClientId: "",
+  googleClientId: "352273645056-c285di068ttv6st50vbcv8d02diugjft.apps.googleusercontent.com",
 
   // 내 아이디를 만든 뒤 false 로 바꾸면 "아이디 만들기" 버튼이 사라집니다.
   allowSignup: true
