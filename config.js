@@ -2,7 +2,14 @@
 // 설정 방법은 SETUP.md 를 보세요.
 window.MYDAY_CONFIG = {
   // Firebase 콘솔의 "웹 앱 구성"을 그대로 넣습니다. 예: { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyCQUuI0NMvTcgbp77xYm7KyPDrdTU-7b6M",
+    authDomain: "myday-f390f.firebaseapp.com",
+    projectId: "myday-f390f",
+    storageBucket: "myday-f390f.firebasestorage.app",
+    messagingSenderId: "352273645056",
+    appId: "1:352273645056:web:35a374b6f95e611602e2e5"
+  },
 
   // 구글 클라우드의 OAuth "웹 클라이언트 ID" (....apps.googleusercontent.com)
   googleClientId: "",
