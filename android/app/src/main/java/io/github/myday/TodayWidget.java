@@ -148,9 +148,14 @@ public class TodayWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.count, count.isEmpty() ? View.GONE : View.VISIBLE);
         views.setProgressBar(R.id.progress, 100, tasks.isEmpty() ? 0 : done * 100 / tasks.size(), false);
 
+        /* a small widget gives up the progress bar and header padding so rows are not cut off */
+        views.setViewVisibility(R.id.progress, big ? View.VISIBLE : View.GONE);
+        views.setViewPadding(R.id.header, px(context, 16), px(context, big ? 10 : 2),
+                px(context, 8), px(context, big ? 12 : 2));
+
         /* room taken by the header and the two panels, then about one row's height */
-        int fixed = big ? 190 : 140;
-        int rows = Math.max(2, (int) ((height - fixed) / ((big ? 38 : 23) * Math.max(1f, scale))));
+        int fixed = big ? 210 : 152;
+        int rows = Math.max(2, (int) ((height - fixed) / ((big ? 39 : 24) * Math.max(1f, scale))));
         int[] fit = Day.share(rows, events.size(), tasks.size());
 
         views.removeAllViews(R.id.events);
@@ -163,7 +168,7 @@ public class TodayWidget extends AppWidgetProvider {
             views.addView(R.id.events, note(context, big, calendar ? "오늘 일정 없음" : "일정 보기를 허용해 주세요"));
         }
         views.setTextViewText(R.id.eventsTitle,
-                events.size() > fit[0] ? "📅 일정  +" + (events.size() - fit[0]) : "📅 일정");
+                events.size() > fit[0] ? "📌 일정  +" + (events.size() - fit[0]) : "📌 일정");
 
         views.removeAllViews(R.id.tasks);
         for (int i = 0; i < fit[1]; i++) {
