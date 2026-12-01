@@ -56,7 +56,11 @@
           next(s.exists() ? s.data() : null, s.metadata.fromCache);
         }, fail);
       },
-      saveDay: function(uid, date, data){ return F.setDoc(ref(uid,date), data); }
+      saveDay: function(uid, date, data){ return F.setDoc(ref(uid,date), data); },
+      allDays: async function(uid){
+        var snap = await F.getDocs(F.collection(db, "users", uid, "days"));
+        return snap.docs.map(function(d){ return { date:d.id, data:d.data() }; });
+      }
     };
   }
   function deviceBackend(){
@@ -75,6 +79,17 @@
       saveDay: function(uid, date, data){
         try { localStorage.setItem(LOCAL+date, JSON.stringify(data)); return Promise.resolve(); }
         catch(e){ return Promise.reject(e); }
+      },
+      allDays: function(){
+        var out = [];
+        try {
+          Object.keys(localStorage).forEach(function(k){
+            var date = k.slice(LOCAL.length);
+            if (k.indexOf(LOCAL) === 0 && /^\d{4}-\d{2}-\d{2}$/.test(date))
+              out.push({ date:date, data:JSON.parse(localStorage.getItem(k)) });
+          });
+        } catch(e){ return Promise.reject(e); }
+        return Promise.resolve(out);
       }
     };
   }
@@ -123,7 +138,7 @@
   $("peek").addEventListener("click", function(){ backend.enter(); });
   $("logout").addEventListener("click", function(){
     flushAll(); blur();
-    calendar.forget();
+    calendar.forget(); archive.close();
     backend.signOut();
   });
 
@@ -212,7 +227,7 @@
           callback: function(res){
             if (!res || !res.access_token){ problem = "캘린더 연결이 취소됐어요"; state = "disconnected"; return paint(); }
             token = { value:res.access_token, exp: Date.now() + (Number(res.expires_in || 3600) - 60)*1000 };
-            save(); problem = ""; refresh();
+            save(); problem = ""; refresh(); archive.reload();
           },
           error_callback: function(){ problem = "연결 창이 닫혔거나 막혔어요. 다시 눌러 주세요"; paint(); }
         });
@@ -400,12 +415,140 @@
       else if (!list.length && !edit && state === "ok") box.appendChild(el("div","empty", view === "today" ? "오늘 일정 없음" : "내일 일정 없음"));
     }
     $("addEvent").addEventListener("click", function(){ open(null); });
+    function connect(){ if (client) client.requestAccessToken({ prompt:"" }); }
     $("calButton").addEventListener("click", function(){
-      if (state === "disconnected" && client) client.requestAccessToken({ prompt:"" });
+      if (state === "disconnected" && client) connect();
       else refresh();
     });
+
+    /* past events between two moments, optionally matching a word; follows Google's pages */
+    async function between(from, to, word){
+      var out = [], page = "";
+      for (var i=0; i<8; i++){
+        var data = await request("GET", API + "?singleEvents=true&orderBy=startTime&maxResults=2500"
+          + "&timeMin=" + encodeURIComponent(from.toISOString())
+          + "&timeMax=" + encodeURIComponent(to.toISOString())
+          + (word ? "&q=" + encodeURIComponent(word) : "")
+          + (page ? "&pageToken=" + encodeURIComponent(page) : ""));
+        out = out.concat((data && data.items) || []);
+        page = data && data.nextPageToken;
+        if (!page) break;
+      }
+      return out.filter(function(e){ return e && e.start && e.status !== "cancelled"; }).map(function(e){
+        var allDay = !!e.start.date, s = allDay ? null : new Date(e.start.dateTime);
+        return { date: allDay ? e.start.date : iso(s), time: allDay ? "종일" : clock(hm(s)),
+          sort: allDay ? "" : hm(s), title: String(e.summary || "(제목 없음)").trim() };
+      });
+    }
+
     return { load:loadGoogle, start:start, forget:forget, refresh:refresh, paint:paint,
-      closeEditor:function(){ edit = null; } };
+      closeEditor:function(){ edit = null; }, between:between, connect:connect,
+      connected:function(){ return !!valid(); }, available:function(){ return !!CONFIG.googleClientId; } };
+  })();
+
+  /* ---------- past days: what was kept, by month or by a search word ---------- */
+  var archive = (function(){
+    var open = false, month = null, turn = 0, timer = null, cache = null;
+
+    function monthOf(key){ var p = parts(key); return new Date(p[0], p[1]-1, 1); }
+    function latest(){ return monthOf(shift(dates.today, -1)); }   /* on the 1st this is last month */
+    function word(){ return $("pastQuery").value.trim(); }
+    function note(text){ $("pastNote").textContent = text; $("pastNote").hidden = !text; }
+
+    function show(){
+      open = true; cache = null;
+      $("pastQuery").value = ""; month = latest();
+      screens(); load();
+    }
+    function close(){ open = false; turn++; clearTimeout(timer); screens(); }
+    function screens(){
+      $("past").hidden = !open;
+      $("app").classList.toggle("browsing", open);
+      $("tabPast").setAttribute("aria-pressed", String(open));
+    }
+
+    async function load(){
+      if (!open || !user) return;
+      var mine = ++turn, find = word().toLowerCase(), today = dates.today;
+      var from = new Date(month), to = new Date(month.getFullYear(), month.getMonth()+1, 1);
+      $("monthNav").hidden = !!find;
+      $("monthLabel").textContent = month.getFullYear()+"년 "+(month.getMonth()+1)+"월";
+      $("nextMonth").disabled = month >= latest();
+      $("pastCal").hidden = !calendar.available() || calendar.connected();
+      $("pastList").textContent = "";
+      note("불러오는 중");
+
+      var days = {}, problem = "";
+      function dayFor(date){ return days[date] || (days[date] = { events:[], tasks:[] }); }
+      function wanted(date){
+        if (date >= today) return false;
+        return !!find || (date >= iso(from) && date < iso(to));
+      }
+      try {
+        if (!cache) cache = await backend.allDays(user.uid);
+        cache.forEach(function(entry){
+          if (!wanted(entry.date)) return;
+          normalize(entry.data).tasks.forEach(function(t){
+            if (t.text.trim() && (!find || t.text.toLowerCase().indexOf(find) >= 0)) dayFor(entry.date).tasks.push(t);
+          });
+        });
+      } catch(e){ problem = "지난 할 일을 불러오지 못했어요"; }
+
+      if (calendar.connected()){
+        var start = find ? new Date(new Date().getFullYear()-3, 0, 1) : from;
+        var end = dayStart(today);
+        if (!find && to < end) end = to;
+        try {
+          if (start < end){
+            (await calendar.between(start, end, find)).forEach(function(e){
+              /* a trip that began before this month is listed on the month's first day */
+              var date = !find && e.date < iso(from) ? iso(from) : e.date;
+              if (wanted(date)) dayFor(date).events.push(e);
+            });
+          }
+        } catch(e){ problem = "지난 일정을 불러오지 못했어요. 캘린더를 다시 연결해 주세요"; $("pastCal").hidden = false; }
+      }
+
+      if (mine !== turn) return;          /* a newer search or month replaced this one */
+      var keys = Object.keys(days).sort().reverse(), shown = keys.slice(0, 100);
+      shown.forEach(function(date){ $("pastList").appendChild(block(date, days[date])); });
+      note(problem || (!keys.length ? (find ? "찾는 기록이 없어요" : "이 달에는 기록이 없어요")
+        : keys.length > shown.length ? "최근 100일만 보여요. 검색어를 더 자세히 적어 주세요" : ""));
+    }
+
+    function block(date, day){
+      var box = el("div","pastday"), head = el("div","pasthead");
+      var done = day.tasks.filter(function(t){ return t.done; }).length;
+      head.append(el("strong","", date.slice(0,4) === dates.today.slice(0,4) ? label(date) : date.slice(0,4)+"년 "+label(date)),
+        el("span","", day.tasks.length ? done+"/"+day.tasks.length+" 완료" : ""));
+      box.appendChild(head);
+      day.events.sort(function(a,b){ return a.sort.localeCompare(b.sort); }).forEach(function(e){
+        var line = el("div","pastline ev");
+        line.append(el("span","time", e.time), el("span","what", e.title));
+        box.appendChild(line);
+      });
+      day.tasks.forEach(function(t){
+        var line = el("div","pastline" + (t.done ? " done" : ""));
+        line.append(el("span","mark", t.done ? "✓" : "○"), el("span","what", t.text));
+        box.appendChild(line);
+      });
+      return box;
+    }
+
+    function move(step){ month = new Date(month.getFullYear(), month.getMonth()+step, 1); load(); }
+    $("prevMonth").addEventListener("click", function(){ move(-1); });
+    $("nextMonth").addEventListener("click", function(){ move(1); });
+    $("pastQuery").addEventListener("input", function(){ clearTimeout(timer); timer = setTimeout(load, 400); });
+    $("pastConnect").addEventListener("click", function(){ calendar.connect(); });
+    $("tabPast").addEventListener("click", function(){
+      if (open) return;
+      flushAll(); blur(); calendar.closeEditor();
+      $("tabToday").setAttribute("aria-pressed", "false");
+      $("tabNext").setAttribute("aria-pressed", "false");
+      show();
+    });
+
+    return { close:close, reload:function(){ if (open) load(); }, isOpen:function(){ return open; } };
   })();
 
   /* ---------- my tasks on screen ---------- */
@@ -511,8 +654,8 @@
     if (!user) return;
     var k = key(), d = day(k);
     $("date").textContent = label(k);
-    $("tabToday").setAttribute("aria-pressed", String(view === "today"));
-    $("tabNext").setAttribute("aria-pressed", String(view === "next"));
+    $("tabToday").setAttribute("aria-pressed", String(!archive.isOpen() && view === "today"));
+    $("tabNext").setAttribute("aria-pressed", String(!archive.isOpen() && view === "next"));
     while (rows.length > d.tasks.length) rows.pop().el.remove();
     while (rows.length < d.tasks.length) rows.push(makeRow(rows.length));
     rows.forEach(function(r,i){
@@ -527,6 +670,7 @@
 
   function show(v){
     flushAll(); blur();
+    archive.close();
     view = v; calendar.closeEditor();
     paint(); calendar.paint(true);
   }
@@ -572,6 +716,7 @@
     unsubs.forEach(function(u){ u(); });
     unsubs = [];
     user = next;
+    archive.close();
     Object.keys(saves).forEach(function(k){ clearTimeout(saves[k].timer); });
     days = {}; loaded = {}; saves = {}; note = ""; view = "today";
     rows.forEach(function(r){ r.el.remove(); }); rows = [];

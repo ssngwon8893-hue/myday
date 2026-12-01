@@ -109,6 +109,24 @@ textarea::placeholder,input::placeholder{color:var(--sub);opacity:.55}
 .foot{margin-top:auto;flex:none}
 .foot:disabled{background:none;box-shadow:none;color:var(--sub);font-weight:500;opacity:1}
 
+/* past days */
+.app.browsing .columns,.app.browsing .foot{display:none}
+#past{padding:12px 14px}
+#pastQuery{width:100%;height:42px;border-radius:14px;border:1px solid rgba(124,58,237,.25);background:#fff;padding:0 14px;font-size:16px}
+.monthnav{display:flex;align-items:center;justify-content:space-between;padding:8px 0 2px}
+.monthnav button{border:0;background:none;font-size:24px;line-height:1;color:var(--violet);padding:4px 18px}
+#pastCal{margin-top:8px}
+#pastNote{margin:10px 0 4px;text-align:center}
+.pastday{border-top:1px solid var(--line);padding:9px 0 6px;margin-top:6px}
+.pasthead{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:3px}
+.pasthead span{color:var(--pink);font-weight:700;font-size:12px}
+.pastline{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:14px;line-height:20px}
+.pastline .time{width:70px;flex:none;font-size:12px;font-weight:700;color:var(--teal)}
+.pastline .mark{width:18px;flex:none;text-align:center;color:var(--violet);font-weight:800}
+.pastline .what{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.pastline.done{background-image:repeating-linear-gradient(-45deg,transparent 0 8px,rgba(219,39,119,.13) 8px 10px)}
+.pastline.done .what{color:var(--sub);text-decoration:line-through;text-decoration-color:var(--pink)}
+
 #sparks{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
 #sparks b{position:absolute;left:50%;top:55%;font-size:22px;animation:burst 1.1s ease-out forwards}
 @keyframes burst{to{transform:translate(var(--x),var(--y)) rotate(200deg) scale(.4);opacity:0}}
@@ -140,6 +158,7 @@ textarea::placeholder,input::placeholder{color:var(--sub);opacity:.55}
   .row{min-height:41px;gap:9px}
   .num{width:26px;height:26px}
   .foot{grid-area:foot;align-self:end;padding:10px;font-size:14px;border-radius:14px}
+  #past{grid-column:1 / -1;grid-row:3 / 5;align-self:start;min-width:0}
 }
 
 @media (min-width:860px){

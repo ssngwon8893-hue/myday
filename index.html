@@ -76,7 +76,20 @@
   <div class="seg wide" role="group" aria-label="날짜 선택">
     <button type="button" id="tabToday" aria-pressed="true">오늘</button>
     <button type="button" id="tabNext" aria-pressed="false">내일 준비</button>
+    <button type="button" id="tabPast" aria-pressed="false">지난 기록</button>
   </div>
+
+  <section class="card" id="past" aria-label="지난 기록" hidden>
+    <input type="search" id="pastQuery" maxlength="50" enterkeyhint="search" placeholder="지난 할 일·일정 검색" aria-label="지난 할 일·일정 검색">
+    <div class="monthnav" id="monthNav">
+      <button type="button" id="prevMonth" aria-label="이전 달">‹</button>
+      <strong id="monthLabel"></strong>
+      <button type="button" id="nextMonth" aria-label="다음 달">›</button>
+    </div>
+    <div id="pastCal" class="calnote" hidden><span>캘린더를 연결하면 지난 일정도 보여요</span><button type="button" id="pastConnect">캘린더 연결</button></div>
+    <p id="pastNote" class="empty" role="status" hidden></p>
+    <div id="pastList"></div>
+  </section>
 
   <div class="columns">
     <section class="card" id="schedTile">
