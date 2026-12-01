@@ -1,0 +1,73 @@
+name: widget app
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Test and build
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on a virtual phone and take screenshots
+        timeout-minutes: 20
+        run: |
+          set -e
+          SDK="$ANDROID_HOME"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$IMAGE" < /dev/null
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
+          "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.log 2>&1 &
+          ADB="$SDK/platform-tools/adb"
+          $ADB wait-for-device
+          until [ "$($ADB shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 5; done
+          sleep 20
+          $ADB install app-debug.apk
+          $ADB logcat -c
+          $ADB shell am start -W -n io.github.myday.widget/io.github.myday.PreviewActivity
+          sleep 8
+          $ADB exec-out screencap -p > widget.png
+          $ADB shell am start -W -n io.github.myday.widget/io.github.myday.SetupActivity
+          sleep 8
+          $ADB exec-out screencap -p > setup.png
+          $ADB logcat -d -b crash > crash.txt
+          cat crash.txt
+          test ! -s crash.txt || ! grep -q "io.github.myday" crash.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: |
+            widget.png
+            setup.png
+            crash.txt

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#241447</color>
+    <color name="sub">#6B5B8E</color>
+    <color name="violet">#7C3AED</color>
+    <color name="pink">#DB2777</color>
+    <color name="teal">#0E7490</color>
+    <color name="paper">#F6F0FF</color>
+</resources>
