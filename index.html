@@ -17,6 +17,16 @@
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
+<aside id="install" class="card install" aria-label="앱 설치" hidden>
+  <div class="installRow">
+    <img src="icons/icon-192.png" alt="" width="36" height="36">
+    <p id="installText"></p>
+    <button type="button" id="installButton" class="installGo">설치하기</button>
+    <button type="button" id="installClose" class="installClose" aria-label="설치 안내 닫기">×</button>
+  </div>
+  <ol id="installSteps" hidden></ol>
+</aside>
+
 <main id="boot" class="boot">
   <img src="icons/icon-192.png" alt="" width="96" height="96">
   <p id="bootText">MYDAY 여는 중</p>
@@ -85,6 +95,7 @@
 </main>
 
 <div id="sparks" aria-hidden="true"></div>
+<script src="install.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

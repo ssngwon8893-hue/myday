@@ -1,6 +1,6 @@
 // Network first, so a new version shows up right away; the saved copy is only for offline use.
-const CACHE = "myday-v1";
-const FILES = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
+const CACHE = "myday-v2";
+const FILES = ["./", "index.html", "styles.css", "app.js", "install.js", "config.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
