@@ -45,12 +45,21 @@ jobs:
           set -e
           SDK="$ANDROID_HOME"
           IMAGE="system-images;android-34;google_apis;x86_64"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$IMAGE" < /dev/null
+          # the tool that creates the virtual phone and the emulator must agree on where it lives
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "$IMAGE" < /dev/null > sdk.log
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
-          "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emulator.log 2>&1 &
+          "$SDK/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          EMULATOR=$!
           ADB="$SDK/platform-tools/adb"
-          $ADB wait-for-device
-          until [ "$($ADB shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 5; done
+          booted=0
+          for i in $(seq 1 120); do
+            kill -0 $EMULATOR || break
+            if [ "$(timeout 10 $ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; break; fi
+            sleep 5
+          done
+          if [ $booted != 1 ]; then echo "virtual phone did not start"; tail -n 60 emulator.log; exit 1; fi
           sleep 20
           $ADB install app-debug.apk
           $ADB logcat -c
