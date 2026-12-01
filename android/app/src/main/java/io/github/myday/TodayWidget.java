@@ -16,6 +16,7 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.CalendarContract;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -105,7 +106,9 @@ public class TodayWidget extends AppWidgetProvider {
     static void draw(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         for (int id : manager.getAppWidgetIds(new ComponentName(context, TodayWidget.class))) {
-            int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 240);
+            Bundle options = manager.getAppWidgetOptions(id);
+            int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300);
+            int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300);
             boolean signedIn = Cloud.signedIn(context);
             List<Day.Task> tasks = new ArrayList<>();
             String date = today();
@@ -120,45 +123,57 @@ public class TodayWidget extends AppWidgetProvider {
                     == PackageManager.PERMISSION_GRANTED;
             List<Day.Event> events = calendar ? events(context) : new ArrayList<>();
             String problem = Cloud.prefs(context).getString("problem", "");
-            manager.updateAppWidget(id, views(context, height, signedIn, calendar, events, tasks, problem));
+            manager.updateAppWidget(id, views(context, width, height, signedIn, calendar, events, tasks, problem));
         }
     }
 
-    static RemoteViews views(Context context, int height, boolean signedIn, boolean calendar,
+    static RemoteViews views(Context context, int width, int height, boolean signedIn, boolean calendar,
                              List<Day.Event> events, List<Day.Task> tasks, String problem) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
+        /* a tall widget gets large letters; a small one stays compact so more fits */
+        boolean big = width >= 250 && height >= 400;
+        float scale = context.getResources().getConfiguration().fontScale;
+
         views.setTextViewText(R.id.date, new SimpleDateFormat("M월 d일 (E)", Locale.KOREA).format(new Date()));
+        views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_SP, big ? 28 : 19);
+        views.setTextViewTextSize(R.id.eventsTitle, TypedValue.COMPLEX_UNIT_SP, big ? 16 : 12);
+        views.setTextViewTextSize(R.id.tasksTitle, TypedValue.COMPLEX_UNIT_SP, big ? 16 : 12);
+        views.setTextViewTextSize(R.id.count, TypedValue.COMPLEX_UNIT_SP, big ? 17 : 12);
 
         int done = 0;
         for (Day.Task t : tasks) if (t.done) done++;
-        views.setTextViewText(R.id.count, !problem.isEmpty() ? problem
-                : tasks.isEmpty() ? "" : done == tasks.size() ? "모두 완료 ✨" : done + "/" + tasks.size());
+        String count = !problem.isEmpty() ? problem
+                : tasks.isEmpty() ? "" : done == tasks.size() ? "모두 완료 ✨" : done + "/" + tasks.size();
+        views.setTextViewText(R.id.count, count);
+        views.setViewVisibility(R.id.count, count.isEmpty() ? View.GONE : View.VISIBLE);
+        views.setProgressBar(R.id.progress, 100, tasks.isEmpty() ? 0 : done * 100 / tasks.size(), false);
 
-        /* about 21dp per row once the header and the two section titles are taken away */
-        int rows = Math.max(3, (height - 90) / 21);
+        /* room taken by the header and the two panels, then about one row's height */
+        int fixed = big ? 190 : 140;
+        int rows = Math.max(2, (int) ((height - fixed) / ((big ? 38 : 23) * Math.max(1f, scale))));
         int[] fit = Day.share(rows, events.size(), tasks.size());
+
         views.removeAllViews(R.id.events);
         for (int i = 0; i < fit[0]; i++) {
             Day.Event e = events.get(i);
             String time = e.allDay ? "종일" : new SimpleDateFormat("HH:mm", Locale.KOREA).format(new Date(e.begin));
-            views.addView(R.id.events, row(context, time, e.title, false, false));
+            views.addView(R.id.events, event(context, big, time, e.title));
         }
         if (events.isEmpty()) {
-            views.addView(R.id.events, note(context, calendar ? "오늘 일정 없음" : "일정 보기를 허용해 주세요"));
+            views.addView(R.id.events, note(context, big, calendar ? "오늘 일정 없음" : "일정 보기를 허용해 주세요"));
         }
         views.setTextViewText(R.id.eventsTitle,
-                events.size() > fit[0] ? "일정  +" + (events.size() - fit[0]) : "일정");
+                events.size() > fit[0] ? "📅 일정  +" + (events.size() - fit[0]) : "📅 일정");
 
         views.removeAllViews(R.id.tasks);
         for (int i = 0; i < fit[1]; i++) {
-            Day.Task t = tasks.get(i);
-            views.addView(R.id.tasks, row(context, t.done ? "✓" : String.valueOf(i + 1), t.text, t.done, true));
+            views.addView(R.id.tasks, task(context, big, i + 1, tasks.get(i)));
         }
         if (tasks.isEmpty()) {
-            views.addView(R.id.tasks, note(context, signedIn ? "할 일 없음" : "눌러서 로그인해 주세요"));
+            views.addView(R.id.tasks, note(context, big, signedIn ? "할 일을 적어 보세요" : "눌러서 로그인해 주세요"));
         }
         views.setTextViewText(R.id.tasksTitle,
-                tasks.size() > fit[1] ? "내 할 일  +" + (tasks.size() - fit[1]) : "내 할 일");
+                tasks.size() > fit[1] ? "✨ 내 할 일  +" + (tasks.size() - fit[1]) : "✨ 내 할 일");
 
         boolean ready = signedIn && calendar;
         Intent open = ready
@@ -173,24 +188,41 @@ public class TodayWidget extends AppWidgetProvider {
         return views;
     }
 
-    /** One line: a task (numbered dot, hatched when done) or an event (its time). */
-    private static RemoteViews row(Context context, String mark, String text, boolean done, boolean task) {
-        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.row);
-        row.setTextViewText(R.id.mark, mark);
-        row.setTextViewText(R.id.text, text);
-        row.setTextColor(R.id.mark, context.getColor(task ? R.color.violet : R.color.teal));
-        row.setTextColor(R.id.text, context.getColor(done ? R.color.sub : R.color.ink));
-        row.setInt(R.id.text, "setPaintFlags",
-                Paint.ANTI_ALIAS_FLAG | (done ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
-        row.setInt(R.id.line, "setBackgroundResource", done ? R.drawable.hatch_tile : 0);
-        row.setInt(R.id.mark, "setBackgroundResource", task ? (done ? R.drawable.dot_done : R.drawable.dot) : 0);
+    private static int px(Context context, int dp) {
+        return Math.round(dp * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static RemoteViews event(Context context, boolean big, String time, String title) {
+        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.row_event);
+        row.setTextViewText(R.id.mark, time);
+        row.setTextViewText(R.id.text, title);
+        row.setTextViewTextSize(R.id.mark, TypedValue.COMPLEX_UNIT_SP, big ? 15 : 11);
+        row.setTextViewTextSize(R.id.text, TypedValue.COMPLEX_UNIT_SP, big ? 20 : 14);
+        int space = px(context, big ? 4 : 2);
+        row.setViewPadding(R.id.line, 0, space, 0, space);
         return row;
     }
 
-    private static RemoteViews note(Context context, String text) {
-        RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.row);
+    /** A numbered dot; a finished task gets a filled dot, a line through it and hatching. */
+    private static RemoteViews task(Context context, boolean big, int number, Day.Task t) {
+        RemoteViews row = new RemoteViews(context.getPackageName(),
+                big ? R.layout.row_task : R.layout.row_task_small);
+        row.setTextViewText(R.id.mark, t.done ? "✓" : String.valueOf(number));
+        row.setTextViewText(R.id.text, t.text);
+        row.setTextColor(R.id.mark, t.done ? 0xFFFFFFFF : context.getColor(R.color.violet));
+        row.setTextColor(R.id.text, context.getColor(t.done ? R.color.sub : R.color.ink));
+        row.setInt(R.id.mark, "setBackgroundResource", t.done ? R.drawable.dot_done : R.drawable.dot);
+        row.setInt(R.id.text, "setPaintFlags",
+                Paint.ANTI_ALIAS_FLAG | (t.done ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
+        row.setInt(R.id.line, "setBackgroundResource", t.done ? R.drawable.hatch_tile : 0);
+        int space = px(context, big ? 5 : 2);
+        row.setViewPadding(R.id.line, 0, space, 0, space);
+        return row;
+    }
+
+    private static RemoteViews note(Context context, boolean big, String text) {
+        RemoteViews row = event(context, big, "", text);
         row.setViewVisibility(R.id.mark, View.GONE);
-        row.setTextViewText(R.id.text, text);
         row.setTextColor(R.id.text, context.getColor(R.color.sub));
         return row;
     }

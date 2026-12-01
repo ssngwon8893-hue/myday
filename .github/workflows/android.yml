@@ -66,6 +66,9 @@ jobs:
           $ADB shell am start -W -n io.github.myday.widget/io.github.myday.PreviewActivity
           sleep 8
           $ADB exec-out screencap -p > widget.png
+          $ADB shell am start -S -W -n io.github.myday.widget/io.github.myday.PreviewActivity --ei w 320 --ei h 260
+          sleep 8
+          $ADB exec-out screencap -p > widget-small.png
           $ADB shell am start -W -n io.github.myday.widget/io.github.myday.SetupActivity
           sleep 8
           $ADB exec-out screencap -p > setup.png
@@ -78,5 +81,6 @@ jobs:
           name: screens
           path: |
             widget.png
+            widget-small.png
             setup.png
             crash.txt
