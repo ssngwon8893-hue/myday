@@ -479,7 +479,7 @@
       note("불러오는 중");
 
       var days = {}, problem = "";
-      function dayFor(date){ return days[date] || (days[date] = { events:[], tasks:[] }); }
+      function dayFor(date){ return days[date] || (days[date] = { events:[], tasks:[], find:find }); }
       function wanted(date){
         if (date >= today) return false;
         return !!find || (date >= iso(from) && date < iso(to));
@@ -488,9 +488,8 @@
         if (!cache) cache = await backend.allDays(user.uid);
         cache.forEach(function(entry){
           if (!wanted(entry.date)) return;
-          normalize(entry.data).tasks.forEach(function(t){
-            if (t.text.trim() && (!find || t.text.toLowerCase().indexOf(find) >= 0)) dayFor(entry.date).tasks.push(t);
-          });
+          var found = matching(normalize(entry.data).tasks, find);
+          if (found.length) dayFor(entry.date).tasks = found;
         });
       } catch(e){ problem = "지난 할 일을 불러오지 못했어요"; }
 
@@ -512,12 +511,54 @@
       if (mine !== turn) return;          /* a newer search or month replaced this one */
       var keys = Object.keys(days).sort().reverse(), shown = keys.slice(0, 100);
       shown.forEach(function(date){ $("pastList").appendChild(block(date, days[date])); });
-      note(problem || (!keys.length ? (find ? "찾는 기록이 없어요" : "이 달에는 기록이 없어요")
+      note(problem || (!keys.length ? nothing(find)
         : keys.length > shown.length ? "최근 100일만 보여요. 검색어를 더 자세히 적어 주세요" : ""));
+    }
+
+    function nothing(find){ return find ? "찾는 기록이 없어요" : "이 달에는 기록이 없어요"; }
+    /* the written tasks to show, each remembering its place in the saved day */
+    function matching(tasks, find){
+      return tasks.map(function(t,i){ return { text:t.text, done:t.done, at:i }; })
+        .filter(function(t){ return t.text.trim() && (!find || t.text.toLowerCase().indexOf(find) >= 0); });
+    }
+
+    async function remove(date, item, record){
+      var mine = turn, owner = user;
+      try {
+        flush(date);                       /* an edit still waiting to be saved goes first */
+        var all = await backend.allDays(owner.uid);
+        if (user !== owner) return;
+        var entry = all.find(function(x){ return x.date === date; });
+        var tasks = normalize(entry && entry.data).tasks;
+        var at = tasks[item.at] && tasks[item.at].text === item.text ? item.at
+          : tasks.findIndex(function(t){ return t.text === item.text; });
+        cache = all;
+        if (at < 0) return load();         /* already changed on another device */
+        tasks.splice(at,1);
+        var data = normalize({ tasks:tasks });
+        entry.data = data;
+        if (days[date]) days[date] = normalize(data);
+        backend.saveDay(owner.uid, date, data).catch(function(){
+          if (user !== owner) return;
+          cache = null;
+          Promise.resolve(load()).then(function(){ note("삭제하지 못했어요. 다시 해 주세요"); });
+        });
+        if (mine !== turn) return load();  /* the list was redrawn meanwhile */
+        record.tasks = matching(data.tasks, record.find);
+        var box = $("pastList").querySelector('[data-date="'+date+'"]');
+        if (!box) return;
+        if (record.tasks.length || record.events.length) box.replaceWith(block(date, record));
+        else box.remove();
+        if (!$("pastList").children.length) note(nothing(record.find));
+      } catch(e){
+        await load();
+        note("삭제하지 못했어요. 인터넷을 확인해 주세요");
+      }
     }
 
     function block(date, day){
       var box = el("div","pastday"), head = el("div","pasthead");
+      box.dataset.date = date;
       var done = day.tasks.filter(function(t){ return t.done; }).length;
       head.append(el("strong","", date.slice(0,4) === dates.today.slice(0,4) ? label(date) : date.slice(0,4)+"년 "+label(date)),
         el("span","", day.tasks.length ? done+"/"+day.tasks.length+" 완료" : ""));
@@ -529,7 +570,14 @@
       });
       day.tasks.forEach(function(t){
         var line = el("div","pastline" + (t.done ? " done" : ""));
-        line.append(el("span","mark", t.done ? "✓" : "○"), el("span","what", t.text));
+        var del = el("button","del","×"), holder = { del:del, ta:null, armed:null, timer:null };
+        del.setAttribute("aria-label", t.text+" 삭제");
+        del.addEventListener("click", function(){
+          if (holder.armed === null) return arm(holder, true);
+          disarm(holder); del.disabled = true;
+          remove(date, t, day);
+        });
+        line.append(el("span","mark", t.done ? "✓" : "○"), el("span","what", t.text), del);
         box.appendChild(line);
       });
       return box;
@@ -589,7 +637,7 @@
   function arm(r, mark){
     r.armed = mark;
     r.del.textContent = "삭제"; r.del.classList.add("armed");
-    r.timer = setTimeout(function(){ disarm(r); fit(r.ta); }, 4000);
+    r.timer = setTimeout(function(){ disarm(r); if (r.ta) fit(r.ta); }, 4000);
   }
   function disarm(r){
     clearTimeout(r.timer); r.armed = null;
