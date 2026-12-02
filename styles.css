@@ -99,6 +99,7 @@ h3{margin:0;font-size:13px;font-weight:700}
 .row textarea{flex:1;min-width:0;border:0;background:none;resize:none;overflow:hidden;font-size:16px;line-height:22px;height:32px;padding:5px 0}
 textarea::placeholder,input::placeholder{color:var(--sub);opacity:.55}
 .del{border:0;background:none;color:var(--sub);font-size:19px;width:28px;height:34px;flex:none;padding:0}
+.del.armed{width:auto;height:28px;padding:0 12px;border-radius:999px;background:var(--warn);color:#fff;font-size:12px;font-weight:700}
 .done .num{background:var(--grad) border-box;color:#fff;box-shadow:0 0 0 3px rgba(219,39,119,.18);animation:pop .3s ease-out}
 .done .num:disabled{opacity:1}
 @keyframes pop{50%{transform:scale(1.25)}}

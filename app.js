@@ -581,7 +581,19 @@
     r.btn.setAttribute("aria-pressed", String(done));
     r.btn.setAttribute("aria-label", (i+1)+"번 " + (done ? "완료 취소" : "완료"));
     r.ta.readOnly = !ok;
-    if (r.del) r.del.disabled = !ok;
+    /* anything written can be deleted, and so can an added empty row; the five basic empty rows stay */
+    r.del.hidden = !ok || !(t.text.trim() || i >= BASE);
+    if (r.armed !== null && (r.del.hidden || r.armed !== r.key+"|"+t.text)) disarm(r);
+  }
+  /* deleting a written task takes two taps, so a stray touch loses nothing */
+  function arm(r, mark){
+    r.armed = mark;
+    r.del.textContent = "삭제"; r.del.classList.add("armed");
+    r.timer = setTimeout(function(){ disarm(r); fit(r.ta); }, 4000);
+  }
+  function disarm(r){
+    clearTimeout(r.timer); r.armed = null;
+    r.del.textContent = "×"; r.del.classList.remove("armed");
   }
   function paintSummary(){
     var k = key(), list = filled(k), n = list.length, total = day(k).tasks.length;
@@ -614,18 +626,20 @@
     var node = el("div","row"), btn = el("button","num"), ta = el("textarea");
     ta.id = "task-"+i; ta.rows = 1; ta.maxLength = 80; ta.readOnly = true;
     ta.setAttribute("aria-label", (i+1)+"번 할 일");
-    node.append(btn, ta);
-    var row = { el:node, btn:btn, ta:ta, del:null, key:"" };
-    if (i >= BASE){
-      var del = el("button","del","×");
-      del.setAttribute("aria-label", (i+1)+"번 칸 삭제");
-      node.appendChild(del); row.del = del;
-      del.addEventListener("click", function(){
-        var k = key(); blur();
-        day(k).tasks.splice(i,1);
-        touch(k); flush(k); paint();
-      });
-    }
+    var del = el("button","del","×");
+    del.setAttribute("aria-label", (i+1)+"번 할 일 삭제");
+    del.hidden = true;
+    node.append(btn, ta, del);
+    var row = { el:node, btn:btn, ta:ta, del:del, key:"", armed:null, timer:null };
+    del.addEventListener("click", function(){
+      var k = key(), list = day(k).tasks, mark = k+"|"+list[i].text;
+      if (list[i].text.trim() && row.armed !== mark){ arm(row, mark); fit(ta); return; }
+      disarm(row); blur();
+      list = day(k).tasks;              /* leaving the text box may have refreshed the list */
+      list.splice(i,1);
+      while (list.length < BASE) list.push({ text:"", done:false });
+      touch(k); flush(k); paint();
+    });
     btn.addEventListener("click", function(){
       var k = key(), t = day(k).tasks[i];
       var before = $("taskTile").classList.contains("alldone");
@@ -639,7 +653,7 @@
       if (clean !== ta.value) ta.value = clean;
       t.text = clean;
       if (!clean.trim()) t.done = false;
-      fit(ta); touch(k); paintRow(i);
+      touch(k); paintRow(i); fit(ta);
     });
     ta.addEventListener("keydown", function(e){
       if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
